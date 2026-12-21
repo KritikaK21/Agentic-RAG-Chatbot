@@ -1,10 +1,9 @@
-langchain
-langchain-community
 langchain-core
 langchain-chroma
 langchain-text-splitters
 langchain-huggingface
 transformers
+torch
 sentence-transformers
 chromadb
 gradio
@@ -12,5 +11,3 @@ pymupdf
 python-docx
 pandas
 python-pptx
-google-generativeai
-python-dotenv
