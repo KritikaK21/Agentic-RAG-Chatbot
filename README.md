@@ -1,88 +1,47 @@
-# 🤖 Agentic RAG QA System — Multi-Format Document Intelligence
+# 🤖 Agentic RAG Chatbot — Multi-Format Document Q&A
 
-A production-inspired **Retrieval-Augmented Generation (RAG)** system that answers natural-language questions from documents across multiple formats — PDF, DOCX, PPTX, CSV, and TXT.
+A Retrieval-Augmented Generation (RAG) chatbot that answers natural-language questions from documents across multiple formats — PDF, DOCX, PPTX, CSV, and TXT.
 
-Unlike typical monolithic RAG pipelines, this system uses an **agent-based architecture inspired by the Model Context Protocol (MCP)** — where each stage of the pipeline is a separate, communicating agent. This makes the system modular, debuggable, and closer to how real production AI systems are designed.
+The pipeline is split into separate stages — ingestion, retrieval, and response generation — that pass structured, typed messages between each other rather than running as one monolithic function. This keeps each stage easy to test and swap out independently.
 
 ---
 
 ## 🚀 Live Demo
 
-**Deployed on Hugging Face Spaces:**  
+**Deployed on Hugging Face Spaces:**
 👉 [https://huggingface.co/spaces/kritikaaggarwal22/agentic-rag-chatbot](https://huggingface.co/spaces/kritikaaggarwal22/agentic-rag-chatbot)
-
-### 🔹 Live App Screenshot
-<img width="1600" height="703" alt="image" src="https://github.com/user-attachments/assets/95ad0c53-e9cf-4e58-89b7-40530de1f77b" />
 
 ---
 
-## 🚩 The Problem This Solves
+## 🚩 What This Solves
 
-Most RAG implementations are monolithic scripts — hard to debug, hard to extend, and far from production-ready.
-
-This project answers: **what does a well-architected, agent-based RAG system actually look like in code?**
-
-- You upload any combination of PDF, DOCX, PPTX, CSV, or TXT files
-- The system parses, chunks, embeds, and indexes them automatically
-- You ask questions in natural language
-- Grounded, context-aware answers come back — with full traceability through structured agent messages
+- Upload one or more PDF, DOCX, PPTX, CSV, or TXT files
+- The app parses, chunks, embeds, and indexes them into a vector store
+- Ask questions in natural language
+- Answers are grounded in the retrieved chunks, with sources cited — and the model is told to say "unanswerable" rather than guess when the context doesn't contain the answer
 
 ---
 
 ## ⚡ Key Features
 
-- **Multi-format ingestion** — PDF, DOCX, PPTX, CSV, TXT parsed and normalised into a unified pipeline
-- **Agent-based architecture** — Ingestion, Retrieval, and LLM Response agents with clean separation of concerns
-- **MCP-style JSON message passing** — structured, traceable communication between agents
-- **Semantic search** — sentence transformer embeddings + FAISS/Chroma vector store
-- **Context-aware responses** — grounded LLM answers with retrieved chunks as context
-- **Interactive Streamlit UI** — upload documents and query in real time
-- **Configurable pipeline** — chunk size, overlap, top-k retrieval, and similarity threshold all tunable
-
----
-## 📸 Screenshots
-
-### 🔹 Initial Setup
-![Initial Setup](screenshots/initial_setup.png)
-
-### 🔹 Creating Vector Store
-![Create Vectorstore](screenshots/create_vectorstore.png)
-
-### 🔹 Loading PDF
-![Load PDF](screenshots/load_pdf.png)
-
-### 🔹 Q&A Code Block
-![Q&A Code](screenshots/qa_code.png)
-
-### 🔹 Q&A Output in Streamlit
-![Q&A Output](screenshots/qa_output.png)
+- **Multi-format ingestion** — PDF, DOCX, PPTX, CSV, TXT parsed into a unified pipeline
+- **Structured message-passing** — ingestion, retrieval, and response stages exchange typed dict messages (`DOC_INGESTED`, `CONTEXT_RESPONSE`, `FINAL_ANSWER`), so each step is traceable
+- **Semantic search** — `all-MiniLM-L6-v2` sentence-transformer embeddings + ChromaDB
+- **Local LLM, no API key** — answers generated with `google/flan-t5-base`, run locally via Hugging Face `transformers`
+- **Grounded, source-cited answers** — the model is prompted to reply "unanswerable" when the uploaded documents don't contain the answer
+- **Gradio UI** — upload documents, process them, and ask questions interactively
 
 ---
 
-## 📊 Performance
+## 🏗 Architecture
 
-| Metric | Value |
-|--------|-------|
-| Supported formats | PDF, DOCX, PPTX, CSV, TXT |
-| Evaluation accuracy | 85.7% (6/7 test cases) |
-| Avg. retrieval latency | < 2s on local setup |
-| Chunk size (default) | 500 tokens |
-| Top-k retrieval (default) | 3 chunks |
-| Vector store | Chroma (default) / FAISS |
-
----
-
-## 🏗 System Architecture
 ```
-User → Streamlit UI → Coordinator Agent
-           ├── Ingestion Agent   → Parses, cleans & chunks documents
-           ├── Retrieval Agent   → Embeds query & retrieves top-k chunks
-           └── LLM Response Agent → Generates grounded final response
+User → Gradio UI
+         ├── process_documents() → ingestion_agent (parse file) → build_vectorstore (chunk + embed + store in Chroma)
+         └── chat() → retrieval_agent (embed query, top-k search) → llm_response_agent (FLAN-T5 generates grounded answer)
 ```
 
-Agents communicate via **MCP-style structured JSON messages** — every interaction is typed, traced, and logged.
-
-### Example Agent Message
+### Example message (internal)
 ```json
 {
   "type": "CONTEXT_RESPONSE",
@@ -91,6 +50,7 @@ Agents communicate via **MCP-style structured JSON messages** — every interact
   "trace_id": "abc-123",
   "payload": {
     "top_chunks": ["..."],
+    "sources": ["report.pdf"],
     "query": "What are the KPIs?"
   }
 }
@@ -102,12 +62,35 @@ Agents communicate via **MCP-style structured JSON messages** — every interact
 
 | Component | Tool |
 |-----------|------|
-| UI | Streamlit |
-| LLM | OpenAI / HuggingFace |
-| Embeddings | Sentence Transformers |
-| Vector Store | FAISS / Chroma |
+| UI | Gradio |
+| LLM | `google/flan-t5-base` (local, via Hugging Face `transformers`) |
+| Embeddings | Sentence Transformers (`all-MiniLM-L6-v2`) |
+| Vector Store | ChromaDB |
 | File Parsing | PyMuPDF, python-docx, pandas, python-pptx |
-| Message Protocol | MCP-inspired custom JSON |
+
+---
+
+## ⚙️ Configuration
+
+| Parameter | Value |
+|-----------|-------|
+| Chunk size | 500 characters |
+| Chunk overlap | 50 characters |
+| Top-k retrieval | 3 chunks |
+| Supported formats | PDF, DOCX, PPTX, CSV, TXT |
+
+---
+
+## 📸 Screenshots
+
+### Initial state
+![Initial state](screenshots/initial_state.png)
+
+### After processing a document
+![Document processed](screenshots/document_processed.png)
+
+### Grounded Q&A — including a correct "unanswerable"
+![Q&A example](screenshots/qa_example.png)
 
 ---
 
@@ -115,8 +98,8 @@ Agents communicate via **MCP-style structured JSON messages** — every interact
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/KritikaK21/agentic-rag-qa.git
-cd agentic-rag-qa
+git clone https://github.com/KritikaK21/agentic-rag-chatbot.git
+cd agentic-rag-chatbot
 ```
 
 ### 2. Create a virtual environment
@@ -131,63 +114,39 @@ venv\Scripts\activate         # Windows
 pip install -r requirements.txt
 ```
 
-### 4. Set up environment variables
-Create a `.env` file in the root directory:
-```
-OPENAI_API_KEY=your_key_here
-```
-
-### 5. Run the app
+### 4. Run the app
 ```bash
-streamlit run app.py
+python app.py
 ```
+No API key or `.env` file needed — the LLM runs locally. The first query will be slower while the model downloads.
 
 ---
 
-## 🔍 Retrieval Pipeline
-```
-Upload → Parse → Chunk → Embed → Store in FAISS/Chroma
-                                        ↓
-Query → Embed → Similarity Search → Top-k Chunks → LLM → Answer
-```
+## 💡 Why Split Into Stages Instead of One Script?
 
-**Configurable parameters:**
-- `CHUNK_SIZE` — token size per chunk (default: 500)
-- `CHUNK_OVERLAP` — overlap between chunks (default: 50)
-- `TOP_K` — number of chunks retrieved per query (default: 5)
-- `SIMILARITY_THRESHOLD` — minimum similarity score to include a chunk
-
----
-
-## 💡 Why Agentic Over Monolithic?
-
-Most RAG tutorials give you a single script. That works for demos — not for production.
-
-| | Monolithic RAG | Agentic RAG (This Project) |
+| | Monolithic script | This project |
 |---|---|---|
-| Debugging | Hard — one big pipeline | Easy — isolate any agent |
-| Extensibility | Risky changes | Swap agents independently |
-| Observability | Limited | Full message tracing |
-| Production readiness | Low | High |
+| Debugging | One big pipeline | Isolate ingestion, retrieval, or generation separately |
+| Extensibility | Risky changes | Swap the embedding model, LLM, or vector store independently |
+| Traceability | Limited | Each stage passes a typed message you can log |
 
 ---
 
 ## 🧪 Example Queries to Try
 
-- *"Summarise the key findings across all uploaded documents"*
-- *"What KPIs are mentioned in the reports?"*
-- *"Extract all financial metrics from the uploaded files"*
-- *"What recommendations are discussed across these documents?"*
+After uploading a document:
+- *"Summarise the key findings in this document"*
+- *"What does the document say about [topic]?"*
+- *"Is [claim] mentioned anywhere in the uploaded files?"*
 
 ---
 
 ## 🔮 Roadmap
 
-- [ ] Deploy on Hugging Face Spaces
-- [ ] Add persistent chat history
-- [ ] LangGraph integration for advanced agent orchestration
-- [ ] Redis/Kafka message bus for async agent communication
-- [ ] Evaluation dashboard with retrieval accuracy metrics
+- [ ] Replace screenshots with the current Gradio UI
+- [ ] Add a repeatable evaluation set (20–30 Q&A pairs with expected answers)
+- [ ] LangGraph integration for agentic tool-calling (retry, rewritten queries, refusal logic)
+- [ ] Persistent chat history
 - [ ] Authentication and multi-user support
 
 ---
@@ -203,4 +162,3 @@ Built by **Kritika Aggarwal**
 ## 📄 License
 
 MIT License — feel free to use, modify and build on this.
-
